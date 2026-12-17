@@ -8973,16 +8973,21 @@ def _quote_item_remark(item, *, preserve_existing=False):
         prior = str(item.get("final_remark") or "").strip()
         # Recognize the previous generated wording without erasing unrelated
         # remarks already saved in old quotation snapshots.
-        automatic = {
-            build_configuration_remark(item, group_ganged=False),
-            build_configuration_remark(item, legacy_material_label=True),
-            build_configuration_remark(item, group_ganged=False, legacy_material_label=True),
+        previous_automatic = {
             _scheme2_quote_remark(item, legacy=True),
             _scheme2_quote_remark(item, include_quantities=False),
             _previous_scheme2_quote_remark(item),
-            _scheme2_quote_remark(item),
         }
-        item["quote_remark_manual"] = bool(prior and prior not in automatic)
+        item["quote_remark_manual"] = bool(prior) and prior not in previous_automatic and not any(
+            prior == build_configuration_remark(
+                item, group_ganged=group_ganged, legacy_material_label=legacy_material_label,
+                legacy_surface_priority=legacy_surface_priority,
+            )
+            for legacy_surface_priority in (False, True)
+            for group_ganged, legacy_material_label in (
+                (True, False), (False, False), (True, True), (False, True),
+            )
+        )
     value = str(item.get("final_remark") or "") if item["quote_remark_manual"] else _scheme2_quote_remark(item)
     _synchronize_export_remark(item, value)
     return str(item["final_remark"])

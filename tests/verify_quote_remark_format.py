@@ -31,6 +31,32 @@ def product():
 
 
 class ConfigurationFormat(unittest.TestCase):
+    def test_surface_selection_takes_priority_over_saved_drawing_texture(self):
+        item = product()
+        item['quote_configuration'].update(surface_treatment='喷塑', texture='橘纹')
+        item['display_color'] = 'RAL9002 灰白'
+        for coating in ('无', '不喷塑', '不喷涂'):
+            with self.subTest(coating=coating):
+                item['scheme2_selected_surface'] = coating
+                old_item = deepcopy(item)
+                remark = build(item)
+                self.assertIn('，' + coating + '，', remark)
+                self.assertNotIn('RAL9002', remark)
+                self.assertNotIn('橘纹', remark)
+                self.assertEqual(item, old_item)
+
+        item['scheme2_selected_surface'] = '平光'
+        self.assertIn('喷塑RAL9002 灰白平光', build(item))
+        self.assertNotIn('橘纹', build(item))
+
+    def test_surface_uses_coating_code_then_drawing_fields_when_selection_is_missing(self):
+        item = product()
+        item['quote_configuration'].update(surface_treatment='喷塑', texture='橘纹')
+        item['coating_type'] = '平光'
+        self.assertIn('喷塑RAL7035平光', build(item))
+        item.pop('coating_type')
+        self.assertIn('喷塑RAL7035橘纹', build(item))
+
     def test_catalogue_supply_names_and_piece_counts(self):
         cases = (
             ('JA、JE箱小方锁改为搭扣锁(1把)', '配搭扣锁1件。', '配搭扣锁2件。'),

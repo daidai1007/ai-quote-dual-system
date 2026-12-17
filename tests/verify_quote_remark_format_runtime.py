@@ -38,6 +38,38 @@ class RemarkFormatRuntime(unittest.TestCase):
         self.w.refresh_summary();self.w._quote_scheme_save_timer.stop()
         return item
 
+    def change_surface_with_saved_orange_texture(self, selection, coating_code):
+        item = self.configured_item()
+        item.update(scheme2_selected_surface='橘纹', coating_type='橘纹',
+                    display_color='RAL9002 灰白')
+        item['quote_configuration'].update(surface_treatment='喷塑', texture='橘纹')
+        self.w.refresh_summary()
+        self.w._quote_scheme_save_timer.stop()
+        self.assertIn('喷塑RAL9002 灰白橘纹', self.w.scheme2_quote_preview.item(10, 7).text())
+        # Old quotes can have an automatically generated remark but no explicit
+        # flag indicating whether it was typed. Keep the old text in the fixture.
+        item.pop('quote_remark_manual', None)
+        item.update(scheme2_selected_surface=selection, coating_type=coating_code)
+        self.w.refresh_summary()
+        self.w._quote_scheme_save_timer.stop()
+        self.assertFalse(item['quote_remark_manual'])
+        self.assertEqual(item['quote_configuration']['texture'], '橘纹')
+        return self.w.scheme2_quote_preview.item(10, 7).text()
+
+    def test_no_coating_clears_saved_color_and_texture_in_preview_and_excel(self):
+        remark = self.change_surface_with_saved_orange_texture('无', '不喷塑')
+        self.assertIn('，无，', remark)
+        self.assertNotIn('喷塑', remark)
+        self.assertNotIn('RAL9002', remark)
+        self.assertNotIn('橘纹', remark)
+        self.assert_outputs(remark)
+
+    def test_flat_coating_uses_current_color_in_preview_and_excel(self):
+        remark = self.change_surface_with_saved_orange_texture('平光', '平光')
+        self.assertIn('喷塑RAL9002 灰白平光', remark)
+        self.assertNotIn('橘纹', remark)
+        self.assert_outputs(remark)
+
     def test_supply_names_through_save_reopen_print_and_excel(self):
         item=self.configured_item()
         item['attachments'].append(dict(item_name='平面锁改为MS830锁',quantity=1,unit='把',

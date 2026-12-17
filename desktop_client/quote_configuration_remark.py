@@ -268,7 +268,8 @@ def _group_ganged_attachments(rows):
     return result
 
 
-def build_configuration_remark(item, *, group_ganged=True, legacy_material_label=False):
+def build_configuration_remark(item, *, group_ganged=True, legacy_material_label=False,
+                               legacy_surface_priority=False):
     fields = _configuration(item)
     product = text(first(item,'scheme2_selected_product_name','scheme2_selected_product_code','product_family','product_code'))
     rule = product_rule(product)
@@ -282,12 +283,15 @@ def build_configuration_remark(item, *, group_ganged=True, legacy_material_label
     material = MATERIAL_NAMES[code] if code in ('SUS304','SUS316') else text(item.get('scheme2_selected_material')) or MATERIAL_NAMES.get(code,code)
     if not legacy_material_label:
         material = re.sub(r'(?<=碳钢板)\s*[（(][^（）()]*[）)]', '', material)
-    surface = text(item.get('scheme2_selected_surface') or item.get('coating_type'))
-    texture = text(fields.get('texture'))
+    surface = text(item.get('scheme2_selected_surface')) or text(item.get('coating_type'))
+    # Drawing fields are a fallback when the quote has no confirmed selection.
+    # Reproduce their former priority only to identify old automatic text.
+    use_saved_surface = legacy_surface_priority or not surface
+    texture = text(fields.get('texture')) if use_saved_surface else ''
     if not texture:
         match = re.search(r'橘纹|桔纹|细砂纹|砂纹|平光|哑光',surface)
         texture = match.group(0) if match else ''
-    finish = text(fields.get('surface_treatment'))
+    finish = text(fields.get('surface_treatment')) if use_saved_surface else ''
     if not finish:
         if surface in ('不喷塑','不喷涂','无'):
             finish = surface
